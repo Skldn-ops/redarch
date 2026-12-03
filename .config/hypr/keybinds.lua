@@ -10,6 +10,9 @@ end
 bind(M .. " + Page_Down", hl.dsp.focus({ workspace = "r+1" }))
 bind(M .. " + Page_Up", hl.dsp.focus({ workspace = "r-1" }))
 
+bind(M .. " + SHIFT + Page_Up", hl.dsp.window.move({ workspace = "r-1" }))
+bind(M .. " + SHIFT + Page_Down", hl.dsp.window.move({ workspace = "r+1" }))
+
 cmd(M .. " + Q", "foot")
 --cmd(M .. " + Q", "foot bash -ic 'q; exec bash'")
 -- cmd(M .. " + P", "hyprlock")
