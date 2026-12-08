@@ -71,3 +71,22 @@ tooltip label { color: @fg; padding: 6px; }
 #custom-notification:hover, #clock:hover, #custom-menu:hover {
   background: @bg_hover;
 }
+/* Power profiles */
+
+#power-profiles-daemon {
+    min-width: 24px;
+    padding: 0 6px;
+    font-size: 16px;
+}
+
+#power-profiles-daemon.performance {
+    color: #db5572;
+}
+
+#power-profiles-daemon.balanced {
+    color: #c4a7e7;
+}
+
+#power-profiles-daemon.power-saver {
+    color: #9ece6a;
+}

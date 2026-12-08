@@ -19,6 +19,7 @@
     "memory",
     "network",
     "pulseaudio",
+    "power-profiles-daemon",
     "battery",
     "hyprland/language",
     "tray",
@@ -95,6 +96,16 @@
     "scroll-step": 5,
     "on-click": "pavucontrol",
     "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  },
+  "power-profiles-daemon": {
+    "format": "{icon}",
+    "tooltip": true,
+    "tooltip-format": "Power profile: {profile}",
+    "format-icons": {
+        "performance": "󰓅",
+        "balanced": "󰾅",
+        "power-saver": "󰾆"
+    }
   },
   "battery": {
     "interval": 30,
