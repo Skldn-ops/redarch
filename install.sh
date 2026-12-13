@@ -23,6 +23,17 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 [[ -f /etc/arch-release ]] || fail 'Only for Arch Linux.'
 [[ -t 0 ]] || fail 'Launch script in interactive mode'
 
+step 'Select installation profile'
+while true; do
+    printf '  0) Desktop (without TLP)\n  1) Laptop  (with TLP)\n'
+    read -rp 'Select profile [0/1]: ' profile || fail 'No profile selected.'
+    case "$profile" in
+        0) INSTALL_TLP=false; WAYBAR_VARIANT=no-tlp; break ;;
+        1) INSTALL_TLP=true; WAYBAR_VARIANT=tlp; break ;;
+        *) printf 'Invalid selection. Please enter 0 or 1.\n' ;;
+    esac
+done
+
 step 'Install Git'
 sudo pacman -Syu --needed --noconfirm git
 
@@ -37,6 +48,20 @@ for file in packages.txt aur-packages.txt greetd/config.toml; do
 done
 
 [[ -d "$DOT_ROOT/.config" ]] || fail 'No .config directory'
+
+WAYBAR_SOURCE="$DOT_ROOT/.config/waybar"
+for file in colours.css "config-${WAYBAR_VARIANT}.jsonc" "style-${WAYBAR_VARIANT}.css"; do
+    [[ -f "$WAYBAR_SOURCE/$file" ]] || fail "No Waybar file: $file"
+done
+if [[ "$INSTALL_TLP" == true ]]; then
+    for file in power-packages.txt tlp/10-redarch-power.conf; do
+        [[ -f "$BASE_DIR/$file" ]] || fail "No file $file"
+    done
+fi
+
+cp -- "$WAYBAR_SOURCE/config-${WAYBAR_VARIANT}.jsonc" "$WAYBAR_SOURCE/config.jsonc"
+cp -- "$WAYBAR_SOURCE/style-${WAYBAR_VARIANT}.css" "$WAYBAR_SOURCE/style.css"
+
 sudo -v
 mkdir -p -m 700 "$BACKUP_DIR" "$BACKUP_DIR/home" "$BACKUP_DIR/system"
 
@@ -56,6 +81,10 @@ write_system() {
 
 step 'Install official packages and fonts'
 mapfile -t packages < <(awk 'NF && $1 !~ /^#/ {print $1}' "$BASE_DIR/packages.txt")
+if [[ "$INSTALL_TLP" == true ]]; then
+    mapfile -t power_packages < <(awk 'NF && $1 !~ /^#/ {print $1}' "$BASE_DIR/power-packages.txt")
+    packages+=("${power_packages[@]}")
+fi
 # rsync is an additional dependency for backup-aware dotfile deployment.
 sudo pacman -Syu --needed --noconfirm "${packages[@]}" rsync
 
@@ -72,6 +101,25 @@ if ((${#aur_packages[@]})); then
     yay -S --needed "${aur_packages[@]}"
 fi
 
+if [[ "$INSTALL_TLP" == true ]]; then
+    step 'Configure TLP and power profiles'
+    backup_system /etc/tlp.d/10-redarch-power.conf
+    
+    sudo install -Dm644 "$BASE_DIR/tlp/10-redarch-power.conf" /etc/tlp.d/10-redarch-power.conf
+    
+    if pacman -Q power-profiles-daemon >/dev/null 2>&1; then
+        sudo systemctl mask --now power-profiles-daemon.service
+    fi
+    
+    sudo systemctl enable tlp.service
+    sudo systemctl restart tlp.service
+    sudo systemctl enable --now tlp-pd.service
+else
+    if pacman -Q tlp >/dev/null 2>&1 || pacman -Q tlp-pd >/dev/null 2>&1; then
+        printf 'Warning: existing TLP packages are not removed by Desktop profile.\n' >&2
+    fi
+fi
+
 step 'Rsync dotfiles to .config'
 for path in "${DOTFILES_PATHS[@]}"; do
     [[ -e "$DOT_ROOT/$path" || -L "$DOT_ROOT/$path" ]] || continue
@@ -85,16 +133,6 @@ if [[ -f "$HOME/.config/hypr/scripts/session-menu.sh" ]]; then
     chmod +x "$HOME/.config/hypr/scripts/session-menu.sh"
 fi
 
-# step 'Dolphin: Foot as terminal'
-# mkdir -p "$HOME/.config"
-# if [[ -f "$HOME/.config/kdeglobals" ]]; then
-#     cp -a "$HOME/.config/kdeglobals" "$BACKUP_DIR/home/kdeglobals-before-merge"
-#     command -v kwriteconfig6 >/dev/null || fail 'Не найден kwriteconfig6 для изменения kdeglobals.'
-#     kwriteconfig6 --file kdeglobals --group General --key TerminalApplication foot
-#     kwriteconfig6 --file kdeglobals --group General --key TerminalService foot.desktop
-# else
-#     install -m 644 "$BASE_DIR/kdeglobals" "$HOME/.config/kdeglobals"
-# fi
 
 step 'Faillock configure'
 if [[ "$DISABLE_FAILLOCK" == true ]]; then
@@ -103,14 +141,17 @@ if [[ "$DISABLE_FAILLOCK" == true ]]; then
     printf '\ndeny=0\n' | sudo tee -a /etc/security/faillock.conf >/dev/null
 fi
 
-step 'HandleLidSwitch=ignore'
-write_system /etc/systemd/logind.conf.d/99-arch-setup-lid.conf <<'LID'
+if [[ "$INSTALL_TLP" == true ]]; then
+    step 'HandleLidSwitch=ignore'
+    write_system /etc/systemd/logind.conf.d/99-arch-setup-lid.conf <<'LID'
 [Login]
 HandleLidSwitch=ignore
 HandleLidSwitchExternalPower=ignore
 HandleLidSwitchDocked=ignore
 LID
-# Do not restart logind in an active graphical session. Reboot later.
+
+    # Do not restart logind in an active graphical session. Reboot later.
+fi
 
 step 'Disable PC speaker'
 printf 'blacklist pcspkr\n' | write_system /etc/modprobe.d/nobeep.conf
@@ -138,13 +179,7 @@ if [[ $(readlink /etc/resolv.conf || true) != /run/systemd/resolve/stub-resolv.c
     sudo ln -sfn /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 fi
 sudo openvpn3-admin netcfg-service --config-set systemd-resolved true
-# Network restart can interrupt a connection. Ask before doing it immediately.
-# read -r -p 'Restart NetworkManager now? [y/N] ' restart_nm
-# if [[ "$restart_nm" =~ ^[yY]$ ]]; then
-#     sudo systemctl restart NetworkManager.service
-# else
-#     printf 'New settings will be applied after reboot\n'
-# fi
+
 
 step 'greetd / tuigreet'
 backup_system /etc/greetd/config.toml

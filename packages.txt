@@ -51,7 +51,6 @@ pipewire-jack
 pipewire-pulse
 playerctl
 polkit-kde-agent
-power-profiles-daemon
 qt5-wayland
 qt6-wayland
 qt6ct
