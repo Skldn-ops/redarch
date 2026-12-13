@@ -23,14 +23,25 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 [[ -f /etc/arch-release ]] || fail 'Only for Arch Linux.'
 [[ -t 0 ]] || fail 'Launch script in interactive mode'
 
-step 'Select installation profile'
+step 'Select device type'
 while true; do
-    printf '  0) Desktop (without TLP)\n  1) Laptop  (with TLP)\n'
-    read -rp 'Select profile [0/1]: ' profile || fail 'No profile selected.'
-    case "$profile" in
+    printf '  0) Desktop\n  1) Laptop\n'
+    read -rp 'Select device type [0/1]: ' device || fail 'No device type selected.'
+    case "$device" in
+        0) IS_LAPTOP=false; break ;;
+        1) IS_LAPTOP=true; break ;;
+        *) printf 'Incorrect selection. Please enter 0 or 1.\n' ;;
+    esac
+done
+
+step 'Configure power management'
+while true; do
+    printf '  0) Without TLP\n  1) With TLP\n'
+    read -rp 'Select power management [0/1]: ' power || fail 'No power management option selected.'
+    case "$power" in
         0) INSTALL_TLP=false; WAYBAR_VARIANT=no-tlp; break ;;
         1) INSTALL_TLP=true; WAYBAR_VARIANT=tlp; break ;;
-        *) printf 'Invalid selection. Please enter 0 or 1.\n' ;;
+        *) printf 'Incorrect selection. Please enter 0 or 1.\n' ;;
     esac
 done
 
@@ -116,7 +127,7 @@ if [[ "$INSTALL_TLP" == true ]]; then
     sudo systemctl enable --now tlp-pd.service
 else
     if pacman -Q tlp >/dev/null 2>&1 || pacman -Q tlp-pd >/dev/null 2>&1; then
-        printf 'Warning: existing TLP packages are not removed by Desktop profile.\n' >&2
+        printf 'Warning: existing TLP packages are not removed when TLP installation is skipped.\n' >&2
     fi
 fi
 
@@ -141,7 +152,7 @@ if [[ "$DISABLE_FAILLOCK" == true ]]; then
     printf '\ndeny=0\n' | sudo tee -a /etc/security/faillock.conf >/dev/null
 fi
 
-if [[ "$INSTALL_TLP" == true ]]; then
+if [[ "$IS_LAPTOP" == true ]]; then
     step 'HandleLidSwitch=ignore'
     write_system /etc/systemd/logind.conf.d/99-arch-setup-lid.conf <<'LID'
 [Login]
