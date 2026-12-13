@@ -45,6 +45,17 @@ while true; do
     esac
 done
 
+step 'Select AUR packages'
+while true; do
+    printf '  0) No\n  1) Yes\n'
+    read -rp 'Install AUR packages [0/1]: ' aur || fail 'No AUR option selected.'
+    case "$aur" in
+        0) INSTALL_AUR=false; break ;;
+        1) INSTALL_AUR=true; break ;;
+        *) printf 'Incorrect selection. Please enter 0 or 1.\n' ;;
+    esac
+done
+
 step 'Install Git'
 sudo pacman -Syu --needed --noconfirm git
 
@@ -54,9 +65,13 @@ git clone -- "$DOTFILES_REPO" "$WORK_DIR/dotfiles"
 BASE_DIR="$WORK_DIR/dotfiles"
 DOT_ROOT="$BASE_DIR/$DOTFILES_SUBDIR"
 
-for file in packages.txt aur-packages.txt greetd/config.toml; do
+for file in packages.txt greetd/config.toml; do
     [[ -f "$BASE_DIR/$file" ]] || fail "No file $file"
 done
+
+if [[ "$INSTALL_AUR" == true ]]; then
+    [[ -f "$BASE_DIR/aur-packages.txt" ]] || fail 'No file aur-packages.txt'
+fi
 
 [[ -d "$DOT_ROOT/.config" ]] || fail 'No .config directory'
 
@@ -105,11 +120,13 @@ if ! command -v yay >/dev/null; then
     (cd "$WORK_DIR/yay" && makepkg -si --noconfirm)
 fi
 
-step 'Install AUR packages'
-mapfile -t aur_packages < <(awk 'NF && $1 !~ /^#/ && $1 != "yay" {print $1}' "$BASE_DIR/aur-packages.txt")
-if ((${#aur_packages[@]})); then
-    # Interactive by design: inspect PKGBUILDs and approve AUR builds.
-    yay -S --needed "${aur_packages[@]}"
+if [[ "$INSTALL_AUR" == true ]]; then
+    step 'Install AUR packages'
+    mapfile -t aur_packages < <(awk 'NF && $1 !~ /^#/ && $1 != "yay" {print $1}' "$BASE_DIR/aur-packages.txt")
+    if ((${#aur_packages[@]})); then
+        # Interactive by design: inspect PKGBUILDs and approve AUR builds.
+        yay -S --needed "${aur_packages[@]}"
+    fi
 fi
 
 if [[ "$INSTALL_TLP" == true ]]; then
@@ -170,7 +187,7 @@ if [[ -d /sys/module/pcspkr ]]; then
     sudo modprobe -r pcspkr || printf 'pcspkr disabled.\n' >&2
 fi
 
-step 'NetworkManager + systemd-resolved + OpenVPN 3'
+step 'NetworkManager + systemd-resolved'
 # Do not silently disable a different network backend.
 for unit in systemd-networkd.service dhcpcd.service iwd.service; do
     if systemctl is-active --quiet "$unit"; then
@@ -189,7 +206,10 @@ if [[ $(readlink /etc/resolv.conf || true) != /run/systemd/resolve/stub-resolv.c
     fi
     sudo ln -sfn /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 fi
-sudo openvpn3-admin netcfg-service --config-set systemd-resolved true
+if command -v openvpn3-admin >/dev/null 2>&1; then
+    step 'Configure OpenVPN 3'
+    sudo openvpn3-admin netcfg-service --config-set systemd-resolved true
+fi
 
 
 step 'greetd / tuigreet'
