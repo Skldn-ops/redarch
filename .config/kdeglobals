@@ -1,3 +1,14 @@
 [General]
 TerminalApplication=foot
 TerminalService=foot.desktop
+ColorScheme=BreezeDark
+
+[UiSettings]
+ColorScheme=BreezeDark
+
+[Icons]
+Theme=Papirus-Dark
+
+[Colors:View]
+BackgroundNormal=32,35,38
+BackgroundAlternate=41,44,48

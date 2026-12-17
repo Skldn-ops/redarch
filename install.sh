@@ -156,6 +156,10 @@ for path in "${DOTFILES_PATHS[@]}"; do
     rsync -a --backup --backup-dir="$BACKUP_DIR/home/$(dirname "$path")" -- \
         "$DOT_ROOT/$path" "$HOME/$(dirname "$path")/"
 done
+if [[ -f "$HOME/.config/qt6ct/qt6ct.conf" ]]; then
+    sed -i "s|^color_scheme_path=.*|color_scheme_path=$HOME/.config/qt6ct/colors/redarch.conf|" \
+        "$HOME/.config/qt6ct/qt6ct.conf"
+fi
 # Restore executable bits through git/rsync; repair known session script if needed.
 if [[ -f "$HOME/.config/hypr/scripts/session-menu.sh" ]]; then
     chmod +x "$HOME/.config/hypr/scripts/session-menu.sh"
