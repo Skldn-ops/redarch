@@ -97,3 +97,7 @@ zip
 zram-generator
 protobuf
 wl-clip-persist
+sway
+swayidle
+qt6-base
+qt6-declarative

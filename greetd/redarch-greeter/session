@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+set -u
+: "${RA_RUN:?}" "${SWAYSOCK:?}"
+# Only this Sway session owns these outputs. Hyprland uses its own idle daemon.
+swayidle -w timeout 120 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' &
+idle=$!
+/usr/bin/env -i PATH=/usr/bin LANG=C.UTF-8 QT_QPA_PLATFORM=wayland QML_DISABLE_DISK_CACHE=1 \
+    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+    SWAYSOCK="$SWAYSOCK" GREETD_SOCK="$GREETD_SOCK" \
+    /usr/local/lib/redarch-greeter/redarch-greeter --live
+status=$?
+if (( status == 10 )); then
+    touch "$RA_RUN/accepted"
+fi
+kill "$idle" 2>/dev/null || :
+wait "$idle" 2>/dev/null || :
+swaymsg exit

@@ -56,6 +56,16 @@ while true; do
     esac
 done
 
+step 'Login screen'
+while true; do
+    printf '  0) tuigreet (default)\n  1) RedArch Qt greeter (Sway + Qt6)\n'
+    read -rp 'Login screen [0/1]: ' greeter_mode || fail 'No login screen selected.'
+    case "${greeter_mode:-0}" in
+        0) graphical=false; break ;;
+        1) graphical=true; break ;;
+    esac
+done
+
 step 'Install Git'
 sudo pacman -Syu --needed --noconfirm git
 
@@ -216,9 +226,14 @@ if command -v openvpn3-admin >/dev/null 2>&1; then
 fi
 
 
-step 'greetd / tuigreet'
+step 'greetd'
 backup_system /etc/greetd/config.toml
-sudo install -Dm644 "$BASE_DIR/greetd/config.toml" /etc/greetd/config.toml
+if [[ "$graphical" == true ]]; then
+    bash "$BASE_DIR/greetd/redarch-greeter/setup.sh" deps
+    bash "$BASE_DIR/greetd/redarch-greeter/setup.sh" install
+else
+    sudo install -Dm644 "$BASE_DIR/greetd/config.toml" /etc/greetd/config.toml
+fi
 # Do not start it now or forcibly replace an existing display manager.
 sudo systemctl enable greetd.service
 

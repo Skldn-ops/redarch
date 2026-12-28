@@ -22,9 +22,14 @@ tooltip {
 }
 tooltip label { color: @fg; padding: 6px; }
 #custom-menu {
-  color: @red;
-  font-size: 22px;
-  padding: 0 13px 0 8px;
+  background-image: url("redarch.svg");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 24px 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 9px;
 }
 #workspaces { margin: 0 3px; }
 #workspaces button {

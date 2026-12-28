@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+set -u
+umask 077
+ulimit -c 0 || exit 1
+unset WAYLAND_DEBUG QT_DEBUG_PLUGINS QT_LOGGING_RULES QML_IMPORT_TRACE QML2_IMPORT_PATH QML_IMPORT_PATH QT_PLUGIN_PATH QT_IM_MODULE QT_IM_MODULES QT_QPA_PLATFORMTHEME QT_STYLE_OVERRIDE QML_DEBUG_ARGS
+export PATH=/usr/bin
+fallback() {
+    exec /usr/bin/tuigreet --time --remember --asterisks --width 70 \
+        --theme 'border=magenta;text=white;time=cyan;prompt=magenta;input=white;action=cyan;button=magenta' \
+        --cmd start-hyprland
+}
+[[ -n ${XDG_RUNTIME_DIR:-} && -n ${GREETD_SOCK:-} ]] || fallback
+RA_RUN=$(mktemp -d "$XDG_RUNTIME_DIR/redarch.XXXXXXXX") || fallback
+export RA_RUN
+/usr/bin/sway --config /usr/local/share/redarch-greeter/sway.conf
+ok=0
+[[ -f "$RA_RUN/accepted" ]] && ok=1
+rm -f -- "$RA_RUN/accepted"
+rmdir -- "$RA_RUN"
+unset RA_RUN
+if (( !ok )); then fallback; fi
+exit 0
